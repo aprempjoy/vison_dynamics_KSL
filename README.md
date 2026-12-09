@@ -5,7 +5,7 @@ This code computes **hopping amplitudes of visons**, the Z₂ flux excitations o
 In the pure Kitaev model a vison cannot move: the flux through each plaquette is conserved. A weak perturbation such as a Zeeman field or a Γ interaction breaks this conservation. A single spin operator σⱼ^α flips the Z₂ gauge field on the α-bond of site j. This moves a vison to the neighbouring plaquette across that bond and, at the same time, acts on the itinerant Majorana fermions. To first order in the perturbation, the vison hopping amplitude is
 
 $$
-t_{R \to R'} \;=\; h_\alpha\,\langle \Psi_{R'} \,|\, \sigma_j^\alpha \,|\, \Psi_R \rangle ,
+t_{R \to R'} \;=\; h_\alpha\,\langle \Psi_{R'} \,|\sigma_j^\alpha |\, \Psi_R \rangle ,
 $$
 
 where |Ψ_R⟩ is the exact ground state of the Kitaev model in the gauge sector with a vison on plaquette R (Majorana vacuum included). The code builds the Majorana Hamiltonian in each gauge sector on a finite periodic lattice and diagonalises it (Bogoliubov transformation). It then evaluates t as an overlap between Majorana vacua of different gauge sectors with one Majorana operator inserted. Both the magnitude |t| and the phase arg t are obtained.
