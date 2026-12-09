@@ -1,5 +1,84 @@
-kitaev_periodic.py is the source code with functions that computes the eigenstates of the Kitaev model for a given vison configuration.
+# Vison hopping amplitudes in the Kitaev spin liquid
 
-kitaev_h.py is the source file that does the same as above but for a finite value of time reversal breaking Majorana mass term.
+This code computes **hopping amplitudes of visons**, the Z₂ flux excitations of the Kitaev honeycomb model. It also computes the **phases** these amplitudes pick up around closed loops.
 
-working.py calculates the matrix element of a Zeeman field between two nearest neighbor vison positions.
+In the pure Kitaev model a vison cannot move: the flux through each plaquette is conserved. A weak perturbation such as a Zeeman field or a Γ interaction breaks this conservation. A single spin operator σⱼ^α flips the Z₂ gauge field on the α-bond of site j. This moves a vison to the neighbouring plaquette across that bond and, at the same time, acts on the itinerant Majorana fermions. To first order in the perturbation, the vison hopping amplitude is
+
+$$
+t_{R \to R'} \;=\; h_\alpha\,\langle \Psi_{R'} \,|\, \sigma_j^\alpha \,|\, \Psi_R \rangle ,
+$$
+
+where |Ψ_R⟩ is the exact ground state of the Kitaev model in the gauge sector with a vison on plaquette R (Majorana vacuum included). The code builds the Majorana Hamiltonian in each gauge sector on a finite periodic lattice and diagonalises it (Bogoliubov transformation). It then evaluates t as an overlap between Majorana vacua of different gauge sectors with one Majorana operator inserted. Both the magnitude |t| and the phase arg t are obtained.
+
+The amplitudes are the input for the vison band structure. The phase accumulated around a hexagon of hops is the flux a moving vison sees. It decides whether the vison bands are topological, which leads to signatures in the thermal Hall effect.
+
+> A. P. Joy and A. Rosch, *Dynamics of visons and thermal Hall effect in perturbed Kitaev models*, [Phys. Rev. X **12**, 041004 (2022)](https://doi.org/10.1103/PhysRevX.12.041004), [arXiv:2109.00250](https://arxiv.org/abs/2109.00250).
+
+---
+
+## What the code does
+
+1. **Set up a gauge sector.** Start from the uniform gauge u_ij = u on an L1 × L2 honeycomb lattice with (optionally twisted) periodic boundaries. Create visons by flipping u along a string of bonds that ends on the chosen plaquette. Periodic boundaries require an even number of visons, so a second reference vison is parked far away at `index(L1-1, 1)`.
+2. **Solve the Majoranas.** Diagonalise the quadratic Majorana Hamiltonian in that sector. This gives the single-particle energies, the Bogoliubov matrices and the fermion parity of the vacuum. Two versions exist:
+   - `kitaev_periodic.py`: pure Kitaev model (singular value decomposition of the hopping matrix);
+   - `kitaev_h.py`: with the time-reversal-breaking three-spin term K (the Majorana mass term, which gaps the Majoranas and gives a chiral spin liquid), using the full Bogoliubov–de Gennes Hamiltonian.
+3. **Compute overlaps.** For two gauge sectors related by one flipped bond, compute the overlap of their Majorana vacua and the matrix element of the single Majorana operator inserted by σⱼ^α. Together these give the hopping amplitude.
+4. **Go around a loop.** Compute the six nearest-neighbour hopping amplitudes that take a vison around a hexagon of plaquettes. The phase of their product is the vison's Berry phase, i.e. the flux it sees. Repeat as a function of K.
+
+---
+
+## Files
+
+| File | Contents |
+|---|---|
+| `kitaev_periodic.py` | Kitaev model on a periodic honeycomb lattice. Lattice indexing (`index`, `position`, nearest neighbours `nn_1`, `nn_2`) with a skew parameter `M` for twisted boundaries. `Bond` class for the Z₂ gauge field, with `create_vortex_x/y/z` (create a vison with a gauge string along x, y or z) and `flip_x/y/z` (flip one bond). `min_energy` returns the hopping matrix, the vacuum parity, the single-particle energies and the singular vectors. `plaquette` and `check_flux` compute and plot the plaquette fluxes W_p. `vison_per(v_0, x_flip, y_flip, z_flip)` builds a sector with visons at `v_0` plus extra flipped bonds and solves it. |
+| `kitaev_h.py` | The same, with the three-spin term K (next-nearest-neighbour Majorana hopping on both sublattices). `min_energy` builds the 2N × 2N Bogoliubov–de Gennes Hamiltonian and returns `Ham, T, sgn, w, X, Y`: the Hamiltonian, the Bogoliubov transformation, the vacuum parity, the energies and its blocks. |
+| `working.py` | **Main calculation of the hopping amplitudes.** It places a vison at plaquette `v0` and sets up the six gauge sectors in which it has hopped to each neighbouring plaquette around a hexagon, via two different bond flips each. It computes the amplitudes `thop_21, thop_32, …, thop_16` and the loop phase `phi_1 = arg(thop_21 · thop_32 ⋯ thop_16)`. Further sections compute amplitudes for creating a vison pair out of the vacuum sector, and the fluxes `flux_012, …` of the triangles they form with the hopping amplitudes. A last section handles next-nearest-neighbour hopping generated by Γ. |
+| `h_hopping` | Empty placeholder. |
+
+### Gauge-sector conventions
+
+A vison is labelled by the unit-cell index of the bottom-left site of its plaquette. `vison_per([v], [x...], [y...], [z...])` creates visons at the plaquettes in the first list. It then flips additional x-, y- and z-bonds, given by the unit-cell indices of their sites. Flipping one bond adjacent to a vison moves it to the neighbouring plaquette. That is exactly the action of σⱼ^α on the gauge field, so each hop in `working.py` is encoded as one extra bond flip. Use `check_flux` to plot W_p and confirm where the visons sit.
+
+---
+
+## Running
+
+**Requirements:** Python 3, NumPy, SciPy, Matplotlib.
+
+The scripts import three local modules that are **not in this repository**:
+
+- `params.py`: model and lattice parameters used by both solvers:
+  ```python
+  Jx = Jy = Jz = 1.0   # Kitaev couplings
+  K3 = 0.1             # three-spin (Majorana mass) term, used by kitaev_h.py
+  L1, L2 = 70, 18      # lattice size (unit cells along e1, e2)
+  M = 0                # skew of the periodic boundary
+  u = 1                # uniform gauge u_ij
+  N_unit = L1 * L2
+  ```
+  These are the values noted in `working.py`.
+- `functions.py`: the overlap routines `Overlap2`, `pfaff`, `odd_odd_overlap`, `odd_overlapNA_a`, `odd_overlapNA_b`.
+- `kitaev_open.py`, `kitaevOpen_h.py`: open-boundary versions of the two solvers.
+
+With these in place, run `working.py` cell by cell (the `#%%` markers) in Spyder, VS Code or Jupyter. The amplitudes are printed as `abs(thop_..)`, and the loop phase is collected in `phi_1_list` as a function of K.
+
+---
+
+## Citation
+
+```bibtex
+@article{Joy2022visons,
+  title   = {Dynamics of Visons and Thermal Hall Effect in Perturbed Kitaev Models},
+  author  = {Joy, Aprem P. and Rosch, Achim},
+  journal = {Phys. Rev. X},
+  volume  = {12},
+  pages   = {041004},
+  year    = {2022},
+  doi     = {10.1103/PhysRevX.12.041004}
+}
+```
+
+## Contact
+
+Aprem P. Joy, Kavli Institute for Theoretical Physics, UC Santa Barbara, aprempjoy@gmail.com
